@@ -1,0 +1,62 @@
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).resolve().parent.parent / "sim_studio.db"
+
+
+def get_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    with get_conn() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS devices (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                broker_host TEXT NOT NULL DEFAULT 'localhost',
+                broker_port INTEGER NOT NULL DEFAULT 1883,
+                interval_sec REAL NOT NULL DEFAULT 2.0,
+                pattern TEXT NOT NULL DEFAULT 'sine',
+                base_temp REAL NOT NULL DEFAULT 24.0,
+                base_humidity REAL NOT NULL DEFAULT 50.0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.commit()
+
+
+def list_devices() -> list[dict]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM devices ORDER BY created_at DESC").fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_device(device_id: str) -> dict | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM devices WHERE id = ?", (device_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def create_device(data: dict) -> dict:
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO devices (id, name, broker_host, broker_port, interval_sec, pattern, base_temp, base_humidity)
+            VALUES (:id, :name, :broker_host, :broker_port, :interval_sec, :pattern, :base_temp, :base_humidity)
+            """,
+            data,
+        )
+        conn.commit()
+    return get_device(data["id"])
+
+
+def delete_device(device_id: str) -> bool:
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+        conn.commit()
+        return cur.rowcount > 0
