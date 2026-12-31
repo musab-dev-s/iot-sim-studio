@@ -1,7 +1,10 @@
+import os
 import sqlite3
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent.parent / "sim_studio.db"
+DEFAULT_BROKER_HOST = os.getenv("DEFAULT_BROKER_HOST", "localhost")
+DEFAULT_BROKER_PORT = int(os.getenv("DEFAULT_BROKER_PORT", "1883"))
 
 
 def get_conn() -> sqlite3.Connection:
@@ -27,6 +30,16 @@ def init_db() -> None:
             )
             """
         )
+        # Seed one demo device when the database is empty (useful on cloud demo)
+        count = conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
+        if count == 0:
+            conn.execute(
+                """
+                INSERT INTO devices (id, name, broker_host, broker_port, interval_sec, pattern, base_temp, base_humidity)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                ("demo-sensor-01", "Demo Temp Sensor", DEFAULT_BROKER_HOST, DEFAULT_BROKER_PORT, 2.0, "sine", 24.0, 50.0),
+            )
         conn.commit()
 
 
