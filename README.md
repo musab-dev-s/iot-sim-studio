@@ -1,4 +1,5 @@
 # IoT Sim Studio
+**Live Demo:** https://iot-sim-studio.onrender.com
 
 A lightweight, local-first **MQTT & IoT device simulator and testing studio** built with FastAPI, SQLite, WebSockets, and Chart.js.
 
